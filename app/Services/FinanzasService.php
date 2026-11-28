@@ -52,6 +52,14 @@ class FinanzasService
         return pow($vfPos / $vpNeg, 1.0 / $T) - 1;
     }
 
+    /* Coeficiente de sensibilidad del material (semana 11):
+     * S = (ΔTIR / TIR_original) / (ΔX / X_original) × 100; aquí ΔX/X_original = $delta (variación relativa de la variable).
+     * Devuelve null si la TIR base o la modificada no existen, o si la TIR base es 0 (cociente indefinido). */
+    public static function coefSensibilidad(?float $tirBase, ?float $tirMod, float $delta): ?float {
+        if ($tirBase === null || $tirMod === null || abs($tirBase) < 1e-12 || abs($delta) < 1e-12) return null;
+        return (($tirMod - $tirBase) / abs($tirBase)) / $delta * 100;
+    }
+
     /* ───── Análisis de sensibilidad ─────
      * Varía una variable a la vez (±%) y recalcula VPN, TIR, CAUE.
      * S = (ΔTIR / TIR_original) / (ΔX / X_original) × 100
@@ -77,9 +85,9 @@ class FinanzasService
                     $altMod = $alt; $altMod[$campo] = $valorOriginal * (1 + $delta);
                     try {
                         $res = self::evaluar($altMod, $serv, $cfg);
-                        $filasCampo[] = ['delta'=>$delta,'valor_mod'=>$altMod[$campo],'vpn'=>$res['di']['vpn'],'tir'=>$res['di']['tir'],'caue'=>$res['di']['caue'],'tirv'=>$res['di']['tirv']??null];
+                        $filasCampo[] = ['delta'=>$delta,'valor_mod'=>$altMod[$campo],'vpn'=>$res['di']['vpn'],'tir'=>$res['di']['tir'],'caue'=>$res['di']['caue'],'tirv'=>$res['di']['tirv']??null,'s_tir'=>self::coefSensibilidad($baseTIR,$res['di']['tir'],$delta)];
                     } catch (\Throwable $e) {
-                        $filasCampo[] = ['delta'=>$delta,'valor_mod'=>$altMod[$campo],'vpn'=>null,'tir'=>null,'caue'=>null,'tirv'=>null,'error'=>$e->getMessage()];
+                        $filasCampo[] = ['delta'=>$delta,'valor_mod'=>$altMod[$campo],'vpn'=>null,'tir'=>null,'caue'=>null,'tirv'=>null,'s_tir'=>null,'error'=>$e->getMessage()];
                     }
                 }
             }
@@ -95,8 +103,8 @@ class FinanzasService
             foreach ([-1, 1] as $signo) {
                 $delta = $signo * $pct;
                 $cfgMod = $cfg; $cfgMod['tmar'] = $tmarOrig * (1 + $delta);
-                try { $res = self::evaluar($alt, $serv, $cfgMod); $filasTMAR[] = ['delta'=>$delta,'valor_mod'=>$cfgMod['tmar'],'vpn'=>$res['di']['vpn'],'tir'=>$res['di']['tir'],'caue'=>$res['di']['caue'],'tirv'=>$res['di']['tirv']??null]; }
-                catch (\Throwable $e) { $filasTMAR[] = ['delta'=>$delta,'valor_mod'=>$cfgMod['tmar'],'vpn'=>null,'tir'=>null,'caue'=>null,'tirv'=>null,'error'=>$e->getMessage()]; }
+                try { $res = self::evaluar($alt, $serv, $cfgMod); $filasTMAR[] = ['delta'=>$delta,'valor_mod'=>$cfgMod['tmar'],'vpn'=>$res['di']['vpn'],'tir'=>$res['di']['tir'],'caue'=>$res['di']['caue'],'tirv'=>$res['di']['tirv']??null,'s_tir'=>self::coefSensibilidad($baseTIR,$res['di']['tir'],$delta)]; }
+                catch (\Throwable $e) { $filasTMAR[] = ['delta'=>$delta,'valor_mod'=>$cfgMod['tmar'],'vpn'=>null,'tir'=>null,'caue'=>null,'tirv'=>null,'s_tir'=>null,'error'=>$e->getMessage()]; }
             }
         }
         $impTMAR = 0;
@@ -112,6 +120,7 @@ class FinanzasService
      * Se elige la alternativa con menor CAUE (costo).
      */
     public static function caueReemplazo(float $valorMercado, float $vs, int $vida, float $cao, float $i): float {
+        if ($vida < 1) throw new \InvalidArgumentException('La vida útil o restante debe ser de al menos 1 año');
         return $valorMercado * self::ap($i, $vida) - $vs * self::af($i, $vida) + $cao;
     }
 

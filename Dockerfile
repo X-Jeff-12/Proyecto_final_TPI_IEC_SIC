@@ -17,5 +17,8 @@ RUN composer install --no-interaction --prefer-dist --optimize-autoloader \
 EXPOSE 80
 CMD ["apache2-foreground"]
 COPY docker/entrypoint.sh /usr/local/bin/carwash-entrypoint
-RUN chmod +x /usr/local/bin/carwash-entrypoint
+# Quita finales de línea Windows (CRLF) que impedirían ejecutar el script al clonar/copiar desde Windows.
+RUN sed -i 's/\r$//' /usr/local/bin/carwash-entrypoint && chmod +x /usr/local/bin/carwash-entrypoint
+# PHP trae upload_max_filesize=2M por defecto; la validación de evidencias permite hasta 5 MB.
+RUN printf 'upload_max_filesize=8M\npost_max_size=10M\nmemory_limit=512M\ndate.timezone=America/El_Salvador\n' > /usr/local/etc/php/conf.d/carwash.ini
 ENTRYPOINT ["/usr/local/bin/carwash-entrypoint"]

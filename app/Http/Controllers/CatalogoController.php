@@ -50,7 +50,10 @@ class CatalogoController extends Controller {
   $v=Validator::make($r->all(),$rules)->validate();
   foreach($cfg['campos'] as $k=>$def)if(!array_key_exists($k,$v))$v[$k]=null;
   // Los valores vacíos de numerales opcionales se guardan como 0 y no cambian fórmulas por NULL.
-  foreach($cfg['campos'] as $k=>$def)if(in_array($def[1],['number','integer','boolean'],true)&&($v[$k]===null||$v[$k]===''))$v[$k]=0;
+  // Excepción: en estos campos "vacío" significa "no registrado" (el análisis de reemplazo usa una estimación), no cero.
+  $conservaNulo=['valor_mercado','vida_restante'];
+  foreach($cfg['campos'] as $k=>$def)if(in_array($def[1],['number','integer','boolean'],true)&&($v[$k]===null||$v[$k]==='')&&!in_array($k,$conservaNulo,true))$v[$k]=0;
+  foreach($conservaNulo as $k)if(array_key_exists($k,$v)&&$v[$k]==='')$v[$k]=null;
   if($modulo==='servicios' && !(int)$v['es_adicional'] && (float)$v['peso']<=0)throw \Illuminate\Validation\ValidationException::withMessages(['peso'=>'El peso de un servicio de lavado debe ser mayor que cero.']);
   if($modulo==='alternativas'){
    if((float)$v['valor_salvamento']>(float)$v['costo_inicial'])throw \Illuminate\Validation\ValidationException::withMessages(['valor_salvamento'=>'No puede superar el costo inicial.']);
@@ -103,8 +106,7 @@ class CatalogoController extends Controller {
   if($dep)return back()->withErrors(['registro'=>'No se puede borrar: tiene registros asociados o contabilizados.']);
   DB::transaction(function()use($modulo,$id){
     DB::table($modulo)->where('id',$id)->delete();
-    if($modulo==='servicios' && !(int)$v['es_adicional'] && (float)$v['peso']<=0)throw \Illuminate\Validation\ValidationException::withMessages(['peso'=>'El peso de un servicio de lavado debe ser mayor que cero.']);
-  if($modulo==='alternativas'){
+    if($modulo==='alternativas'){
       DB::table('trazas')->where('entidad','alt')->where('ref_id',$id)->delete();
       DB::table('verificacion_manual')->where('alt_id',$id)->delete();
     }elseif($modulo==='servicios')DB::table('trazas')->where('entidad','serv')->where('ref_id',$id)->delete();

@@ -76,8 +76,9 @@ class InversionController extends Controller {
   }
   $resultados=[];
   foreach($activos as $act){
+   // Sin valor de mercado registrado se estima con la caída anual del 15 %; sin vida restante válida (<1) se usa la vida útil.
    $vm=(float)($act->valor_mercado ?? (float)$act->costo * pow(1-0.15,(int)$act->vida_util));
-   $vr=(int)($act->vida_restante ?? max(1,(int)$act->vida_util));
+   $vr=(int)$act->vida_restante>=1 ? (int)$act->vida_restante : max(1,(int)$act->vida_util);
    $cao=(float)($act->cao_anual ?? 0);
    $defensor=['nombre'=>$act->nombre,'valor_mercado'=>$vm,'valor_salvamento'=>(float)$act->valor_salvamento,
     'vida_restante'=>$vr,'cao'=>$cao];
