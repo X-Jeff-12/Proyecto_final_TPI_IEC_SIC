@@ -5,19 +5,30 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use App\Services\ContabilidadService as C;
+use App\Models\Servicio;
+use App\Models\Activo;
+use App\Models\Cuenta;
+use App\Models\Fuente;
+use App\Models\Traza;
+use App\Models\Alternativa;
+use App\Models\Venta;
+use App\Models\PagoPersonal;
+use App\Models\Mantenimiento;
+use App\Models\VerificacionManual;
+
 class CatalogoController extends Controller {
  private function modulo(string $modulo): array { $cfg=config("sic.modulos.{$modulo}"); abort_unless($cfg,404);return $cfg; }
  private function modelo(string $modulo): string {
   return match($modulo){
-   'servicios'=>\App\Models\Servicio::class, 'productos'=>\App\Models\Producto::class,
-   'activos'=>\App\Models\Activo::class, 'alternativas'=>\App\Models\Alternativa::class,
-   'ventas'=>\App\Models\Venta::class, 'pagos_personal'=>\App\Models\PagoPersonal::class,
-   'pendientes'=>\App\Models\Pendiente::class, 'mantenimientos'=>\App\Models\Mantenimiento::class,
+   'servicios'=>Servicio::class, 'productos'=>\App\Models\Producto::class,
+   'activos'=>Activo::class, 'alternativas'=>Alternativa::class,
+   'ventas'=>Venta::class, 'pagos_personal'=>PagoPersonal::class,
+   'pendientes'=>\App\Models\Pendiente::class, 'mantenimientos'=>Mantenimiento::class,
   };
  }
  private function entidades(): array {
-  return ['servicios'=>DB::table('servicios')->orderBy('nombre')->get(), 'activos'=>DB::table('activos')->orderBy('nombre')->get(),
-          'cuentas'=>DB::table('cuentas')->orderBy('codigo')->get(),'fuentes'=>DB::table('fuentes')->orderBy('id')->get()];
+  return ['servicios'=>Servicio::orderBy('nombre')->get(), 'activos'=>Activo::orderBy('nombre')->get(),
+          'cuentas'=>Cuenta::orderBy('codigo')->get(),'fuentes'=>Fuente::orderBy('id')->get()];
  }
  public function index(string $modulo,Request $request){
   $cfg=$this->modulo($modulo);$modelo=$this->modelo($modulo);
@@ -26,7 +37,7 @@ class CatalogoController extends Controller {
   $entidades=$this->entidades();$trazas=[];
   if($ed && isset(config('sic.campos_traza')[$modulo])){
    $tipo=$modulo==='alternativas'?'alt':'serv';
-   foreach(DB::table('trazas')->where('entidad',$tipo)->where('ref_id',$ed->id)->get() as $r)$trazas[$r->campo][]=$r->fuente_id;
+   foreach(Traza::where('entidad',$tipo)->where('ref_id',$ed->id)->get() as $r)$trazas[$r->campo][]=$r->fuente_id;
   }
   return view('catalogo.index',compact('modulo','cfg','filas','ed','entidades','trazas'));
  }
@@ -49,8 +60,6 @@ class CatalogoController extends Controller {
   foreach($cfg['campos'] as $k=>$def)if($def[1]==='boolean')$r->merge([$k=>$r->input($k,0)]);
   $v=Validator::make($r->all(),$rules)->validate();
   foreach($cfg['campos'] as $k=>$def)if(!array_key_exists($k,$v))$v[$k]=null;
-  // Los valores vacíos de numerales opcionales se guardan como 0 y no cambian fórmulas por NULL.
-  // Excepción: en estos campos "vacío" significa "no registrado" (el análisis de reemplazo usa una estimación), no cero.
   $conservaNulo=['valor_mercado','vida_restante'];
   foreach($cfg['campos'] as $k=>$def)if(in_array($def[1],['number','integer','boolean'],true)&&($v[$k]===null||$v[$k]==='')&&!in_array($k,$conservaNulo,true))$v[$k]=0;
   foreach($conservaNulo as $k)if(array_key_exists($k,$v)&&$v[$k]==='')$v[$k]=null;
@@ -78,12 +87,12 @@ class CatalogoController extends Controller {
    }
    if(isset(config('sic.campos_traza')[$modulo])&&$r->input('_edit_fuentes')==='1'){
        $tipo=$modulo==='alternativas'?'alt':'serv';
-       DB::table('trazas')->where('entidad',$tipo)->where('ref_id',$id)->delete();
+       Traza::where('entidad',$tipo)->where('ref_id',$id)->delete();
        foreach(config("sic.campos_traza.{$modulo}") as $campo){
           $fids=$r->input('f_'.$campo,[]);
           if(!is_array($fids))continue;
           foreach(array_unique($fids) as $fid){
-            if(DB::table('fuentes')->where('id',$fid)->exists())DB::table('trazas')->insert(['entidad'=>$tipo,'ref_id'=>$id,'campo'=>$campo,'fuente_id'=>$fid]);
+            if(Fuente::where('id',$fid)->exists())Traza::create(['entidad'=>$tipo,'ref_id'=>$id,'campo'=>$campo,'fuente_id'=>$fid]);
           }
        }
    }
@@ -96,20 +105,20 @@ class CatalogoController extends Controller {
  public function borrar(string $modulo,int $id){
   $this->modulo($modulo);$modelo=$this->modelo($modulo);$row=$modelo::query()->findOrFail($id);
   $dep=match($modulo){
-    'servicios'=>DB::table('alternativas')->where('servicio_id',$id)->exists()||DB::table('ventas')->where('servicio_id',$id)->exists(),
-    'activos'=>DB::table('mantenimientos')->where('activo_id',$id)->exists(),
+    'servicios'=>Alternativa::where('servicio_id',$id)->exists()||Venta::where('servicio_id',$id)->exists(),
+    'activos'=>Mantenimiento::where('activo_id',$id)->exists(),
     'ventas'=>(bool)$row->contabilizado,
     'pagos_personal'=>(bool)$row->asiento_id,
     'mantenimientos'=>(bool)$row->asiento_id,
     default=>false
   };
   if($dep)return back()->withErrors(['registro'=>'No se puede borrar: tiene registros asociados o contabilizados.']);
-  DB::transaction(function()use($modulo,$id){
-    DB::table($modulo)->where('id',$id)->delete();
+  DB::transaction(function()use($modulo,$id,$modelo){
+    $modelo::destroy($id);
     if($modulo==='alternativas'){
-      DB::table('trazas')->where('entidad','alt')->where('ref_id',$id)->delete();
-      DB::table('verificacion_manual')->where('alt_id',$id)->delete();
-    }elseif($modulo==='servicios')DB::table('trazas')->where('entidad','serv')->where('ref_id',$id)->delete();
+      Traza::where('entidad','alt')->where('ref_id',$id)->delete();
+      VerificacionManual::where('alt_id',$id)->delete();
+    }elseif($modulo==='servicios')Traza::where('entidad','serv')->where('ref_id',$id)->delete();
     if($modulo==='activos'){C::regenerarAjusteDepreciacion();C::recalcularCostos();}
     if($modulo==='servicios')C::recalcularCostos();
     C::log(ucfirst($modulo).' eliminado',"#{$id}");

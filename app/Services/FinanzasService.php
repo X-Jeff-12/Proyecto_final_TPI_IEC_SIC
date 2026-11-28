@@ -202,7 +202,6 @@ class FinanzasService
         $cosDI=array_merge([$p],array_map(fn($f)=>$costo+$f['imp'],$filas));
         [$ve,$veAnio]=self::vidaEconomica($p,$n,$i,$costo,(float)($alt['dep_mercado']??0.15));
         $metDep=$deps[$metodo]['dep'];
-        // Punto de equilibrio: pendiente incremental del VPN por un lavado adicional al mes.
         $obtener=function(float $num)use($p,$s,$n,$precio,$cv,$ahorro,$alt,$metDep,$t,$i){
             $ing=$num*12*$precio+$ahorro;$c=$num*12*$cv+(float)$alt['energia_anual']+(float)$alt['mantenimiento_anual'];
             [$fl,]=self::flujoDespues($p,$s,$n,$ing,$c,$metDep,$t);
@@ -219,11 +218,60 @@ class FinanzasService
             'vida_eco'=>$ve,'vida_eco_anio'=>$veAnio];
     }
     private static function gcd(int $a,int $b): int {while($b!==0){[$a,$b]=[$b,$a%$b];}return $a;}
+
+    /* ───── TIR incremental (E6) ─────
+     * Cuando se comparan ≥2 alternativas mutuamente excluyentes:
+     * 1. Ordenar por inversión de menor a mayor
+     * 2. Calcular flujo incremental (B – A)
+     * 3. Obtener TIR del flujo incremental
+     * 4. Si TIR_incr > TMAR, se elige la mayor inversión; si no, la menor
+     * Se repite de forma iterativa para N alternativas.
+     */
+    public static function tirIncremental(array $evals, float $tmar): array {
+        if (count($evals) < 2) return ['pares' => [], 'ganador' => $evals[0] ?? null, 'mensaje' => 'Se necesitan al menos 2 alternativas'];
+        // Ordenar por costo inicial ascendente
+        usort($evals, fn($a, $b) => (float)$a['alt']['costo_inicial'] <=> (float)$b['alt']['costo_inicial']);
+        $i = $tmar / 100;
+        $pares = [];
+        $actual = $evals[0]; // La de menor inversión es la base
+        for ($k = 1; $k < count($evals); $k++) {
+            $retador = $evals[$k];
+            // Igualar horizontes al MCM
+            $nA = $actual['n']; $nB = $retador['n'];
+            $mcm = (int)($nA * $nB / self::gcd($nA, $nB));
+            if ($mcm > 300) { $pares[] = ['a' => $actual['alt']['nombre'] ?? '', 'b' => $retador['alt']['nombre'] ?? '', 'error' => 'Horizonte > 300 años']; continue; }
+            // Expandir flujos al MCM
+            $fA = array_fill(0, $mcm + 1, 0.0);
+            $fB = array_fill(0, $mcm + 1, 0.0);
+            for ($c = 0; $c < $mcm / $nA; $c++) for ($j = 0; $j <= $nA; $j++) $fA[$c * $nA + $j] += $actual['flujo_di'][$j];
+            for ($c = 0; $c < $mcm / $nB; $c++) for ($j = 0; $j <= $nB; $j++) $fB[$c * $nB + $j] += $retador['flujo_di'][$j];
+            // Flujo incremental: retador (mayor inversión) – actual (menor inversión)
+            $fIncr = [];
+            for ($j = 0; $j <= $mcm; $j++) $fIncr[$j] = $fB[$j] - $fA[$j];
+            $tirIncr = self::tir($fIncr);
+            $vpnIncr = self::vpn($i, $fIncr);
+            $elegir = ($tirIncr !== null && $tirIncr > $i) ? $retador : $actual;
+            $pares[] = [
+                'a' => $actual['alt']['nombre'] ?? '', 'inv_a' => (float)$actual['alt']['costo_inicial'],
+                'b' => $retador['alt']['nombre'] ?? '', 'inv_b' => (float)$retador['alt']['costo_inicial'],
+                'horizonte' => $mcm,
+                'tir_incremental' => $tirIncr,
+                'vpn_incremental' => $vpnIncr,
+                'tmar' => $tmar,
+                'decision' => $elegir['alt']['nombre'] ?? '',
+                'justificacion' => ($tirIncr !== null && $tirIncr > $i)
+                    ? "TIR incremental (" . number_format($tirIncr * 100, 2) . "%) > TMAR ({$tmar}%): se elige la mayor inversión"
+                    : "TIR incremental " . ($tirIncr !== null ? "(" . number_format($tirIncr * 100, 2) . "%)" : "(indefinida)") . " ≤ TMAR ({$tmar}%): se conserva la menor inversión"
+            ];
+            $actual = $elegir; // El ganador de esta ronda se enfrenta al siguiente
+        }
+        return ['pares' => $pares, 'ganador' => $actual];
+    }
+
     public static function comparar(array $evals): ?array {
         if(!count($evals))return null;
         $h=1;
         foreach($evals as $e){$n=$e['n'];$h=(int)($h*$n/self::gcd($h,$n));}
-        // Prevent a huge horizon from unexpected input.
         if($h>300)throw new \InvalidArgumentException('El horizonte común supera 300 años; reduzca las vidas útiles');
         foreach($evals as &$e){
             foreach(['ai','di'] as $tipo){
@@ -235,8 +283,11 @@ class FinanzasService
         usort($evals,fn($a,$b)=>$b['vpn_hc_di']<=>$a['vpn_hc_di']);
         $mejorVPN=$evals[0];$mejorCAUE=$evals;
         usort($mejorCAUE,fn($a,$b)=>$b['di']['caue']<=>$a['di']['caue']);
+        // TIR incremental
+        $tirIncr = count($evals) >= 2 ? self::tirIncremental($evals, (float)($evals[0]['i'] * 100)) : null;
         return ['horizonte'=>$h,'mejor_vpn'=>$mejorVPN,'mejor_caue'=>$mejorCAUE[0],
             'viables'=>array_values(array_filter($evals,fn($e)=>$e['vpn_hc_di']>0)),
-            'ganador'=>$mejorVPN['vpn_hc_di']>0?$mejorVPN:null,'evals'=>$evals];
+            'ganador'=>$mejorVPN['vpn_hc_di']>0?$mejorVPN:null,'evals'=>$evals,
+            'tir_incremental'=>$tirIncr];
     }
 }

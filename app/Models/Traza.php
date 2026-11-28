@@ -2,8 +2,9 @@
 namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 class Traza extends Model {
- protected $table='trazas';
+    protected $table = 'trazas';
+    public $timestamps = false;
+    protected $fillable = ['entidad', 'ref_id', 'campo', 'fuente_id'];
 
- public $timestamps=false;
- protected $guarded=[];
+    public function fuente() { return $this->belongsTo(Fuente::class, 'fuente_id'); }
 }
