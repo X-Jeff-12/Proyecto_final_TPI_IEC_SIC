@@ -1,6 +1,7 @@
 @extends('layouts.app')
 @section('content')
 <h1>{{ $cfg['titulo'] }}</h1><p class="lead">{{ $cfg['descripcion'] }}</p>
+@if(auth()->user()->isEditor())
 @if($modulo==='ventas' && $filas->contains('contabilizado',0))
 <div class="noticia"><strong>Precaución:</strong> si las ventas reconstruidas del período ya figuran como asiento estimado, contabilizar aquí nuevamente duplicaría ingresos. Haz primero la conciliación.</div>
 <form method="POST" action="{{ route('ventas.contabilizar') }}" class="card">@csrf
@@ -54,15 +55,18 @@
 <div class="actions"><button type="submit" class="btn">{{ $ed?'Guardar cambios':'Crear registro' }}</button>@if($ed)<a href="{{ route('catalogo',['modulo'=>$modulo]) }}" class="btn sec">Cancelar edición</a>@endif</div>
 </form>
 </div>
+@endif
 <h2>Registros existentes <small>({{ $filas->total() }})</small></h2>
 <div class="scroll"><table><thead><tr><th>ID</th>@foreach(array_slice(array_keys($cfg['campos']),0,5) as $campo)<th>{{ $cfg['campos'][$campo][0] }}</th>@endforeach<th>Detalle / acciones</th></tr></thead><tbody>
 @forelse($filas as $r)
 <tr><td>{{ $r->id }}</td>@foreach(array_slice(array_keys($cfg['campos']),0,5) as $campo)<td>{{ Str::limit((string)($r->$campo??''),65) }}</td>@endforeach
 <td>
  <details><summary>Mostrar campos</summary><ul>@foreach($cfg['campos'] as $campo=>$def)<li><b>{{ $def[0] }}:</b> {{ $r->$campo??'—' }}</li>@endforeach</ul>@if($modulo==='ventas')<span class="tag">{{ $r->contabilizado?'Contabilizada':'Sin contabilizar' }}</span>@endif</details>
+ @if(auth()->user()->isEditor())
  <div class="actions"><a class="btn sec sm" href="{{ route('catalogo',['modulo'=>$modulo,'editar'=>$r->id]) }}">Editar</a>
  <form method="POST" action="{{ route('catalogo.borrar',['modulo'=>$modulo,'id'=>$r->id]) }}" onsubmit="return confirm('¿Eliminar registro? Esta acción puede afectar cálculos.')">@csrf @method('DELETE')<button class="btn danger sm" type="submit">Borrar</button></form>
  </div>
+ @endif
 </td></tr>
 @empty<tr><td colspan="8">No hay registros.</td></tr>@endforelse
 </tbody></table></div>

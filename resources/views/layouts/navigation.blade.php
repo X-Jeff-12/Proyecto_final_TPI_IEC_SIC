@@ -42,6 +42,10 @@
     ];
 @endphp
 
+<div class="navgroup" style="padding:.75rem 1rem;border-bottom:1px solid var(--border,#e5e7eb)">
+    <small style="opacity:.7">{{ auth()->user()->name }}</small><br>
+    <span class="tag" style="margin-top:.25rem;display:inline-block">{{ ucfirst(auth()->user()->role) }}</span>
+</div>
 <nav aria-label="Navegación principal">
     @foreach($groups as $heading => $links)
         <div class="navgroup">

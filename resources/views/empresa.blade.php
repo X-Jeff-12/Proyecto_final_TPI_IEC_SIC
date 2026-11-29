@@ -16,6 +16,6 @@
 </div>
 <h2>Trazabilidad de parámetros</h2><div class="f">@foreach(['tmar'=>'TMAR','isr'=>'ISR'] as $k=>$nombre)<label>{{ $nombre }} — fuentes
 <select name="f_{{ $k }}[]" multiple>@foreach($fuentes as $f)<option value="{{ $f->id }}" @selected(in_array($f->id,$trazas[$k]??[]))>#{{ $f->id }} · {{ $f->tipo }} · {{ Str::limit($f->descripcion,45) }}</option>@endforeach</select></label>@endforeach</div>
-<button class="btn">Guardar configuración</button></form>
+@if(auth()->user()->isEditor())<button class="btn">Guardar configuración</button>@endif</form>
 <div class="noticia"><b>Nota académica:</b> TMAR e ISR del proyecto original son supuestos. Verificar aplicabilidad tributaria al negocio informal antes de emitir recomendaciones definitivas.</div>
 @endsection
