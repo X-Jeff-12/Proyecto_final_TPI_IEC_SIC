@@ -32,19 +32,21 @@
             ['Verificación cruzada', 'search', 'verificacion'],
             ['Valor del dinero', 'coins', 'valor.tiempo'],
         ],
-        'Administración' => [
+        'Administración' => array_merge([
             ['Fuentes y evidencias', 'evidence', 'fuentes'],
             ['Empresa y tasas', 'cost', 'empresa'],
             ['Informe / imprimir', 'file', 'reportes'],
             ['Historial', 'ledger', 'historial'],
             ['Exportar JSON', 'box', 'respaldo'],
-        ],
+        ], auth()->user()->isAdmin() ? [
+            ['Gestión de usuarios', 'users', 'usuarios.index'],
+        ] : []),
     ];
 @endphp
 
 <div class="navgroup" style="padding:.75rem 1rem;border-bottom:1px solid var(--border,#e5e7eb)">
     <small style="opacity:.7">{{ auth()->user()->name }}</small><br>
-    <span class="tag" style="margin-top:.25rem;display:inline-block">{{ ucfirst(auth()->user()->role) }}</span>
+    <span class="tag" style="margin-top:.25rem;display:inline-block">{{ ucfirst(auth()->user()->role->name ?? 'viewer') }}</span>
 </div>
 <nav aria-label="Navegación principal">
     @foreach($groups as $heading => $links)

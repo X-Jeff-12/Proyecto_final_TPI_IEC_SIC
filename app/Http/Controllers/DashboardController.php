@@ -9,13 +9,14 @@ use App\Models\Traza;
 
 class DashboardController extends Controller {
  public function index(){
-  $est=C::estados();$c=C::conciliacion();$nivel=[];
+  $est=C::estados();$c=C::conciliacion();$costos=C::costos();$nivel=[];
   foreach([Asiento::class,Servicio::class,Activo::class,Alternativa::class] as $model){
    foreach($model::selectRaw('nivel, COUNT(*) AS n')->groupBy('nivel')->get() as $r){
     $nivel[$r->nivel]=($nivel[$r->nivel]??0)+$r->n;
    }
   }
-  return view('dashboard',compact('est','c','nivel'));
+  $totalUsers=\App\Models\User::count();
+  return view('dashboard',compact('est','c','costos','nivel','totalUsers'));
  }
  public function diagnostico(){
   $c=C::conciliacion();$nivel=[];
