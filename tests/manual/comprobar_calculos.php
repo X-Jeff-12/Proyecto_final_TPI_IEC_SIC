@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__.'/../../app/Services/FinanzasService.php';
 use App\Services\FinanzasService as F;
+//comentario: este es un script de prueba
 $checks = [
  'VPN 10%, -100 +110'=>abs(F::vpn(.10,[-100,110]))<1e-8,
  'TIR 10%, -100 +110'=>abs(F::tir([-100,110])-.10)<1e-7,
