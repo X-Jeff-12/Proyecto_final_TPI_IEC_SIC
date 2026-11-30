@@ -38,6 +38,7 @@
             ['Informe / imprimir', 'file', 'reportes'],
             ['Historial', 'ledger', 'historial'],
             ['Exportar JSON', 'box', 'respaldo'],
+            ['Manual de usuario', 'book', 'manual'],
         ], auth()->user()->isAdmin() ? [
             ['Gestión de usuarios', 'users', 'usuarios.index'],
         ] : []),

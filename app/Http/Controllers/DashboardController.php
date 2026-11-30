@@ -31,4 +31,5 @@ class DashboardController extends Controller {
   foreach(['tmar','isr'] as $campo){$total++;$n=Traza::where('entidad','cfg')->where('ref_id',0)->where('campo',$campo)->distinct()->count('fuente_id');if($n<2)$faltantes[]="Parámetros · {$campo} ({$n}/2)";}
   return view('diagnostico',compact('c','nivel','faltantes','total'));
  }
+ public function manual(){ return view('manual'); }
 }

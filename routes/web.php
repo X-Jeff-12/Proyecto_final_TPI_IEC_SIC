@@ -45,10 +45,12 @@ Route::middleware('auth')->group(function(){
  Route::get('/inversion/sensibilidad',[InversionController::class,'sensibilidad'])->name('sensibilidad');
  Route::get('/inversion/reemplazo',[InversionController::class,'reemplazo'])->name('reemplazo');
  Route::get('/inversion/valor-tiempo',[InversionController::class,'valorTiempo'])->name('valor.tiempo');
+ Route::get('/manual',[DashboardController::class,'manual'])->name('manual');
  Route::get('/reportes',[ReporteController::class,'index'])->name('reportes');
  Route::get('/historial',[ReporteController::class,'historial'])->name('historial');
  Route::get('/respaldo/exportar',[ReporteController::class,'respaldo'])->name('respaldo');
  Route::get('/reportes/pdf',[ReporteController::class,'exportarPdf'])->name('reportes.pdf');
+ Route::get('/reportes/excel',[ReporteController::class,'exportarExcel'])->name('reportes.excel');
 
  // ── Escritura: solo editor y admin ──
  Route::middleware('role:editor')->group(function(){
