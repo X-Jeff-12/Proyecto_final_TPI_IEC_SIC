@@ -7,7 +7,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Middleware de roles (T8): restringe acceso según rol del usuario.
- * Roles: admin (todo), editor (crear/editar/borrar), viewer (solo lectura).
+ * Roles: admin (todo), viewer (solo lectura).
  * Uso en rutas: ->middleware('role:admin') o ->middleware('role:editor')
  */
 class CheckRole
@@ -21,13 +21,13 @@ class CheckRole
 
         $allowed = match ($role) {
             'admin'  => $user->isAdmin(),
-            'editor' => $user->isEditor(),
+            'editor' => $user->isEditor(), // alias de isAdmin()
             'viewer' => true,
             default  => false,
         };
 
         if (!$allowed) {
-            abort(403, 'No tienes permiso para esta acción. Rol requerido: ' . $role);
+            abort(403, 'No tienes permiso para esta acción. Se requiere rol de administrador.');
         }
 
         return $next($request);

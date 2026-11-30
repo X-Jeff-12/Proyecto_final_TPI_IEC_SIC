@@ -24,8 +24,11 @@
 
         <div class="login-divider" aria-hidden="true"><x-ui-icon name="wash" /></div>
 
+        @if(session('ok'))
+            <div style="background:#0cae8e22;border:1px solid #0cae8e;color:#3af0c6;padding:.65rem 1rem;border-radius:8px;margin-bottom:.5rem;font-size:.88rem;text-align:center">{{ session('ok') }}</div>
+        @endif
         @if($errors->any())
-            <div class="banner danger" role="alert">{{ $errors->first() }}</div>
+            <div style="background:#d66b7c22;border:1px solid #d66b7c;color:#ffabb7;padding:.65rem 1rem;border-radius:8px;margin-bottom:.5rem;font-size:.88rem;text-align:center">{{ $errors->first() }}</div>
         @endif
 
         <form method="POST" action="{{ route('entrar') }}">
@@ -49,6 +52,7 @@
             <button class="login-submit" type="submit"><x-ui-icon name="sign-in" /> Iniciar sesión</button>
         </form>
 
+        <p style="text-align:center;margin-top:.75rem"><a href="{{ route('password.request') }}">¿Olvidaste tu contraseña?</a></p>
         <p class="login-help">El administrador se crea desde la terminal con <code>php artisan sic:usuario</code>. El registro público está deshabilitado.</p>
         <div class="wash-wave" aria-hidden="true"></div>
     </main>

@@ -28,6 +28,13 @@ services:
       timeout: 3s
       retries: 25
     restart: unless-stopped
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: carwash_mailpit
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+    restart: unless-stopped
   pgadmin:
     image: dpage/pgadmin4:latest
     container_name: carwash_pgadmin

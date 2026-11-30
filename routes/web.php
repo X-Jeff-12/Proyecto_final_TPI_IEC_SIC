@@ -9,9 +9,18 @@ use App\Http\Controllers\ContabilidadController;
 use App\Http\Controllers\InversionController;
 use App\Http\Controllers\OperacionController;
 use App\Http\Controllers\ReporteController;
+use App\Http\Controllers\UserController;
+use App\Http\Controllers\PasswordResetController;
 
 Route::get('/login',[AuthController::class,'form'])->name('login');
 Route::post('/login',[AuthController::class,'entrar'])->name('entrar');
+
+// ── Password Reset (sin autenticación) ──
+Route::get('/forgot-password',[PasswordResetController::class,'showForgotForm'])->name('password.request');
+Route::post('/forgot-password',[PasswordResetController::class,'sendResetLink'])->name('password.email');
+Route::get('/reset-password/{token}',[PasswordResetController::class,'showResetForm'])->name('password.reset');
+Route::post('/reset-password',[PasswordResetController::class,'resetPassword'])->name('password.update');
+
 Route::middleware('auth')->group(function(){
  Route::post('/logout',[AuthController::class,'salir'])->name('logout');
 
@@ -53,5 +62,13 @@ Route::middleware('auth')->group(function(){
   Route::post('/costos/volumen',[ContabilidadController::class,'volumen'])->name('costos.volumen');
   Route::post('/inversion/verificacion',[InversionController::class,'guardarVerificacion'])->name('verificacion.guardar');
   Route::post('/ventas/contabilizar',[OperacionController::class,'contabilizarVentas'])->name('ventas.contabilizar');
+ });
+
+ // ── Administración de usuarios: solo admin ──
+ Route::middleware('role:admin')->group(function(){
+  Route::get('/usuarios',[UserController::class,'index'])->name('usuarios.index');
+  Route::post('/usuarios',[UserController::class,'store'])->name('usuarios.store');
+  Route::put('/usuarios/{user}',[UserController::class,'update'])->name('usuarios.update');
+  Route::delete('/usuarios/{user}',[UserController::class,'destroy'])->name('usuarios.destroy');
  });
 });
